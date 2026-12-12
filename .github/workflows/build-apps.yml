@@ -46,7 +46,7 @@ jobs:
           grep -E "versionCode|versionName" android/app/build.gradle
       - name: Build the APK
         working-directory: android
-        run: ./gradlew assembleRelease assembleDebug --no-daemon
+        run: ./gradlew assembleRelease assembleDebug bundleRelease --no-daemon
       - name: Sign the APK
         env:
           ANDROID_SIGNING_PHRASE: ${{ secrets.ANDROID_SIGNING_PHRASE }}
@@ -56,9 +56,14 @@ jobs:
             BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
             KEYDIR=$(mktemp -d)
             python3 -m pip install --quiet cryptography
-            python3 scripts/derive-signing-key.py "$KEYDIR"
+            P12_PASSWORD=$(openssl rand -hex 24) python3 scripts/derive-signing-key.py "$KEYDIR"
             "$BT/zipalign" -f -p 4 android/app/build/outputs/apk/release/app-release-unsigned.apk aligned.apk
             "$BT/apksigner" sign --key "$KEYDIR/key.pk8" --cert "$KEYDIR/cert.der" --out JAMB-Prep.apk aligned.apk
+            # The same key signs the Google Play bundle (it becomes the Play upload key).
+            cp android/app/build/outputs/bundle/release/app-release.aab JAMB-Prep.aab
+            jarsigner -keystore "$KEYDIR/upload.p12" -storetype PKCS12 -storepass:file "$KEYDIR/p12pass" \
+              -sigalg SHA256withRSA -digestalg SHA-256 JAMB-Prep.aab jambprep
+            jarsigner -verify JAMB-Prep.aab | tail -1
             rm -rf "$KEYDIR" aligned.apk
             "$BT/apksigner" verify --print-certs JAMB-Prep.apk | head -3
           elif [ "$IS_RELEASE" = "true" ]; then
@@ -72,6 +77,11 @@ jobs:
         with:
           name: JAMB-Prep-Android
           path: JAMB-Prep.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: JAMB-Prep-PlayStore-bundle
+          path: JAMB-Prep.aab
+          if-no-files-found: ignore
 
   windows:
     name: Windows program (exe)
@@ -103,6 +113,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           path: out
+          pattern: JAMB-Prep-{Android,Windows}*
           merge-multiple: true
       - uses: softprops/action-gh-release@v2
         with:
@@ -111,7 +122,7 @@ jobs:
 
   web:
     name: Refresh deploy-site
-    if: github.event_name == 'push' && github.ref == 'refs/heads/public-release'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

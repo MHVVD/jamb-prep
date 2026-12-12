@@ -8,13 +8,10 @@ import 'katex/dist/katex.min.css';
 import './index.css';
 import { registerSW } from 'virtual:pwa-register';
 import App from './App';
+import { isPackagedApp } from './lib/platform';
 
 // The Android app and the Windows program carry every file inside them, so they
 // need no service worker. Only the website version registers one.
-const isPackagedApp =
-  !!(window as any).Capacitor?.isNativePlatform?.() ||
-  location.protocol === 'app:' ||
-  navigator.userAgent.includes('Electron');
 if (!isPackagedApp) registerSW({ immediate: true });
 
 ReactDOM.createRoot(document.getElementById('root')!).render(

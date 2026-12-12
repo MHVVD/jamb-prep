@@ -15,6 +15,8 @@ import ProgressPage from './pages/Progress';
 import Runner from './pages/Runner';
 import Results from './pages/Results';
 import Admin from './pages/Admin';
+import Download from './pages/Download';
+import { isPackagedApp } from './lib/platform';
 
 const NAV = [
   { key: 'home', label: 'Home', icon: 'home' },
@@ -50,6 +52,7 @@ export default function App() {
 
   const page = route[0];
   if (page === 'admin') return <Admin onExit={() => go(activeId ? 'home' : '')} />;
+  if (page === 'download') return <Download onBack={() => go(activeId ? 'home' : '')} />;
   if (!activeId || !profile) return <ProfileSelect onSelect={choose} />;
   if (!profile.setupDone || page === 'setup') return <ProfileSetup profile={profile} onDone={() => go('home')} onCancel={profile.setupDone ? () => go('home') : () => choose(null)} />;
 
@@ -81,7 +84,10 @@ export default function App() {
               </a>
             ))}
           </nav>
-          <div className="mt-auto text-xs text-navy-200">All data is stored on this device.</div>
+          <div className="mt-auto space-y-2 text-xs text-navy-200">
+            {!isPackagedApp && <a href="#/download" className="flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-medium text-navy-100 hover:bg-white/5"><Icon name="download" className="h-4 w-4" /> Get the app</a>}
+            <div>All data is stored on this device.</div>
+          </div>
         </aside>
 
         <div className="min-w-0 flex-1">

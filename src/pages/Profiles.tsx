@@ -6,6 +6,7 @@ import { ENGLISH, SUBJECTS } from '../data/syllabus';
 import { hashPin } from '../lib/hash';
 import { Button, Card, Field, Icon, Modal, inputCls } from '../components/ui';
 import { Logo, OnlineBadge } from '../components/Brand';
+import { isPackagedApp } from '../lib/platform';
 
 export function ProfileSelect({ onSelect }: { onSelect: (id: ProfileId) => void }) {
   const profiles = useLiveQuery(() => db.profiles.toArray(), []);
@@ -58,7 +59,8 @@ export function ProfileSelect({ onSelect }: { onSelect: (id: ProfileId) => void 
             </button>
           )}
         </div>
-        <a href="#/admin" className="mt-10 self-center text-sm text-navy-200 underline-offset-4 hover:underline">Administrator</a>
+        {!isPackagedApp && <a href="#/download" className="mt-8 flex items-center justify-center gap-2 self-center rounded-xl border border-white/20 px-4 py-2.5 text-sm font-semibold text-white hover:bg-white/10"><Icon name="download" className="h-4 w-4" /> Download the Android or Windows app</a>}
+        <a href="#/admin" className="mt-8 self-center text-sm text-navy-200 underline-offset-4 hover:underline">Administrator</a>
       </div>
 
       <Modal open={adding} onClose={() => setAdding(false)} title="Add a student">

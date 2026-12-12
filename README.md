@@ -26,7 +26,8 @@ student's progress stays on their own device.
 
 ## Download
 
-Get the latest version from the [Releases page](https://github.com/MHVVD/jamb-prep/releases/latest).
+Get the latest version from the [Releases page](https://github.com/MHVVD/jamb-prep/releases/latest),
+or from the download page on the website: https://jamb-prep-blond.vercel.app/#/download
 
 | Device | File | How to install |
 |---|---|---|
@@ -37,8 +38,8 @@ Get the latest version from the [Releases page](https://github.com/MHVVD/jamb-pr
 The Windows files are not code-signed yet, so Windows SmartScreen may say the
 publisher is unknown. Choose **More info**, then **Run anyway**.
 
-You can also use it in any modern browser, including iPhone: host the built web
-app (see *Build it yourself*), open it once while online, then choose
+You can also use it in any modern browser, including iPhone, at
+https://jamb-prep-blond.vercel.app. Open it once while online, then choose
 **Add to Home Screen** or **Install app**. After that first visit it works offline.
 
 ## Getting started
@@ -107,7 +108,9 @@ Pushing a tag such as `v1.1.0` publishes them to a new GitHub Release.
 Release APKs are signed with a key derived from the repository secret
 `ANDROID_SIGNING_PHRASE` (see `scripts/derive-signing-key.py`). In a fork, add your own
 long random phrase as that secret to sign your builds; without it, pushes get a debug APK
-and release tags fail rather than publish an unsigned app.
+and release tags fail rather than publish an unsigned app. Each signed build also makes
+`JAMB-Prep.aab`, a Google Play app bundle signed with the same key (as the Play upload key),
+kept as a build artifact rather than a release download.
 
 Built with React, TypeScript, Tailwind CSS, Dexie (IndexedDB), Workbox, Capacitor and Electron.
 

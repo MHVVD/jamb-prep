@@ -4,13 +4,15 @@
 The same phrase always gives the same RSA key and the same certificate, so every
 build is signed identically and new versions install over old ones. The phrase
 is read from the ANDROID_SIGNING_PHRASE environment variable; the key (PKCS#8 DER)
-and certificate (DER) are written to the folder given as the only argument.
+and certificate (DER) are written to the folder given as the only argument. With
+P12_PASSWORD set, a PKCS#12 keystore (alias jambprep) for jarsigner is written too.
 Anyone with the phrase can sign as this app, so keep it secret.
 """
 import datetime, hashlib, hmac, os, sys
 from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
+from cryptography.hazmat.primitives.serialization import pkcs12
 from cryptography.x509.oid import NameOID
 
 SALT = b"jamb-prep android signing key v1"
@@ -96,6 +98,13 @@ def main():
         f.write(key.private_bytes(serialization.Encoding.DER, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()))
     with open(os.path.join(out, "cert.der"), "wb") as f:
         f.write(cert.public_bytes(serialization.Encoding.DER))
+    p12pass = os.environ.get("P12_PASSWORD")
+    if p12pass:  # also write a PKCS#12 keystore (alias jambprep) for jarsigner, used for the Play bundle
+        data = pkcs12.serialize_key_and_certificates(b"jambprep", key, cert, None, serialization.BestAvailableEncryption(p12pass.encode()))
+        with open(os.path.join(out, "upload.p12"), "wb") as f:
+            f.write(data)
+        with open(os.path.join(out, "p12pass"), "w") as f:
+            f.write(p12pass)
     print("Signing certificate SHA-256:", cert.fingerprint(hashes.SHA256()).hex())
 
 
