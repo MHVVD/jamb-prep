@@ -1,0 +1,13 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html, body, #root { min-height: 100%; }
+body { @apply bg-slate-50 text-slate-800 antialiased; font-family: 'Inter', system-ui, sans-serif; -webkit-tap-highlight-color: transparent; }
+.safe-bottom { padding-bottom: env(safe-area-inset-bottom); }
+.rich i { font-style: italic; font-weight: 600; }
+.rich .katex { font-size: 1.05em; }
+.rich table { border-collapse: collapse; margin: .5rem 0; }
+.rich td, .rich th { border: 1px solid #cbd5e1; padding: .25rem .6rem; }
+button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid #22a565; outline-offset: 2px; }
+@media print { nav, header { display: none !important; } }

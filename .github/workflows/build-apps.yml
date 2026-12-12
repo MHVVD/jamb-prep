@@ -1,0 +1,132 @@
+name: Build offline apps
+
+on:
+  push:
+    branches: [main, offline-packaging, public-release]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  android:
+    name: Android app (APK)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Install packages
+        run: npm install --no-audit --no-fund
+      - name: Run tests
+        run: npm test
+      - name: Build the app
+        run: npm run build
+      - name: Smoke test the desktop wrapper with the internet blocked
+        run: xvfb-run -a npx electron . --no-sandbox
+        env:
+          JAMB_SMOKE: '1'
+      - name: Create the Android project
+        run: |
+          npx cap add android
+          npx capacitor-assets generate --android --iconBackgroundColor '#14213d' --iconBackgroundColorDark '#14213d' --splashBackgroundColor '#f6f7f9' --splashBackgroundColorDark '#14213d'
+          npx cap sync android
+      - name: Set the app version from package.json
+        run: |
+          V=$(node -p "require('./package.json').version")
+          CODE=$(node -p "const [a,b,c]=require('./package.json').version.split('.').map(Number); a*10000+b*100+c")
+          sed -i "s/versionCode [0-9]*/versionCode $CODE/; s/versionName \"[^\"]*\"/versionName \"$V\"/" android/app/build.gradle
+          grep -E "versionCode|versionName" android/app/build.gradle
+      - name: Build the APK
+        working-directory: android
+        run: ./gradlew assembleRelease assembleDebug --no-daemon
+      - name: Sign the APK
+        env:
+          ANDROID_SIGNING_PHRASE: ${{ secrets.ANDROID_SIGNING_PHRASE }}
+          IS_RELEASE: ${{ startsWith(github.ref, 'refs/tags/v') }}
+        run: |
+          if [ -n "$ANDROID_SIGNING_PHRASE" ]; then
+            BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+            KEYDIR=$(mktemp -d)
+            python3 -m pip install --quiet cryptography
+            python3 scripts/derive-signing-key.py "$KEYDIR"
+            "$BT/zipalign" -f -p 4 android/app/build/outputs/apk/release/app-release-unsigned.apk aligned.apk
+            "$BT/apksigner" sign --key "$KEYDIR/key.pk8" --cert "$KEYDIR/cert.der" --out JAMB-Prep.apk aligned.apk
+            rm -rf "$KEYDIR" aligned.apk
+            "$BT/apksigner" verify --print-certs JAMB-Prep.apk | head -3
+          elif [ "$IS_RELEASE" = "true" ]; then
+            echo "::error::A release needs the ANDROID_SIGNING_PHRASE secret, so the APK is not published unsigned."
+            exit 1
+          else
+            echo "No signing phrase available (for example on a pull request), so using a debug build."
+            cp android/app/build/outputs/apk/debug/app-debug.apk JAMB-Prep.apk
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: JAMB-Prep-Android
+          path: JAMB-Prep.apk
+
+  windows:
+    name: Windows program (exe)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install packages
+        run: npm install --no-audit --no-fund
+      - name: Build the program
+        run: npm run build && npx electron-builder --win portable nsis --x64 --publish never
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: JAMB-Prep-Windows
+          path: |
+            release/*-portable.exe
+            release/*-setup.exe
+
+  release:
+    name: Publish GitHub Release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [android, windows]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: out/*
+          generate_release_notes: true
+
+  web:
+    name: Refresh deploy-site
+    if: github.event_name == 'push' && github.ref == 'refs/heads/public-release'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm install --no-audit --no-fund && npm run build
+      - name: Copy the build into deploy-site, keeping the host settings
+        run: rsync -a --delete --exclude _headers --exclude vercel.json dist/ deploy-site/
+      - name: Commit if it changed
+        run: |
+          if [ -n "$(git status --porcelain deploy-site)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add deploy-site && git commit -m "Rebuild deploy-site" && git push
+          else
+            echo "deploy-site is already up to date"
+          fi

@@ -1,0 +1,8 @@
+{
+  "appId": "ng.mhvvd.jambprep",
+  "appName": "JAMB Prep",
+  "webDir": "dist",
+  "android": {
+    "allowMixedContent": false
+  }
+}
