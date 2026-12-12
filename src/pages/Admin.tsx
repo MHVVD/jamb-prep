@@ -10,9 +10,7 @@ import { Button, Card, Field, Icon, Modal, PageTitle, Pill, SectionTitle, Source
 import { Logo, OnlineBadge } from '../components/Brand';
 import RichText from '../components/RichText';
 
-const BACKUP_APP = 'jamb-prep';
-const STUDENT_TABLES = ['profiles', 'attempts', 'sessions', 'bookmarks', 'topicProgress'] as const;
-const CONTENT_TABLES = ['questions', 'syllabus', 'notes'] as const;
+import { CONTENT_TABLES, STUDENT_TABLES, dump, parseBackup, restoreTables, stamp } from '../lib/backup';
 
 export default function Admin({ onExit }: { onExit: () => void }) {
   const pinHash = useLiveQuery(() => getSetting<string | null>('adminPinHash', null), []);
@@ -287,12 +285,6 @@ function ImportTab() {
 
 /* ------------------------------ Backup ------------------------------ */
 
-async function dump(tables: readonly string[]) {
-  const data: Record<string, unknown[]> = {};
-  for (const t of tables) data[t] = await db.table(t).toArray();
-  return JSON.stringify({ app: BACKUP_APP, kind: tables.length > 5 ? 'full' : 'students', exportedAt: new Date().toISOString(), data });
-}
-const stamp = () => new Date().toISOString().slice(0, 10);
 
 function BackupTab() {
   const [storage, setStorage] = useState<{ usage?: number; quota?: number; persisted?: boolean }>({});
@@ -316,21 +308,13 @@ function BackupTab() {
     const file = e.target.files?.[0]; e.target.value = ''; if (!file) return;
     setErr(''); setMsg('');
     try {
-      const parsed = JSON.parse(await readFile(file));
-      if (parsed?.app !== BACKUP_APP || typeof parsed.data !== 'object') throw new Error('This is not a JAMB Prep backup file.');
-      const allowed = [...STUDENT_TABLES, ...CONTENT_TABLES, 'settings'];
-      const data: Record<string, unknown[]> = {};
-      for (const [k, v] of Object.entries(parsed.data)) if (allowed.includes(k) && Array.isArray(v)) data[k] = v;
-      if (!Object.keys(data).length) throw new Error('The backup contains no data.');
+      const data = parseBackup(await readFile(file), [...STUDENT_TABLES, ...CONTENT_TABLES, 'settings']);
       setPending({ name: file.name, data });
     } catch (x) { setErr((x as Error).message); }
   };
   const restore = async () => {
     if (!pending) return;
-    const tables = Object.keys(pending.data);
-    await db.transaction('rw', tables.map((t) => db.table(t)), async () => {
-      for (const t of tables) { await db.table(t).clear(); await db.table(t).bulkPut(pending.data[t]); }
-    });
+    await restoreTables(pending.data);
     setPending(null);
     setMsg('Backup restored successfully.');
   };

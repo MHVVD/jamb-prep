@@ -80,11 +80,11 @@ export default function Library() {
 
       {counts.verified === 0 && (pool?.length ?? 0) > 0 && (
         <p className="rounded-xl border border-navy-100 bg-navy-50 p-3 text-xs text-navy-800">
-          No verified JAMB past questions have been imported for {subject} yet. The questions below are <b>{sourceLabel('jamb-style')}</b> and <b>{sourceLabel('syllabus')}</b> questions written for this app – they are not official JAMB questions and carry no examination year. Verified past questions can be added by the administrator.
+          No verified JAMB past questions have been imported for {subject} yet. The questions below are <b>{sourceLabel('jamb-style')}</b> and <b>{sourceLabel('syllabus')}</b> questions written for this app – they are not official JAMB questions and carry no examination year.
         </p>
       )}
 
-      {pool && pool.length === 0 && <Empty title={`No questions for ${subject} yet`}>The administrator can import a question bank from the Admin page.</Empty>}
+      {pool && pool.length === 0 && <Empty title={`No questions for ${subject} yet`}>Questions for this subject will come in a later version of the app.</Empty>}
 
       <div className="space-y-3">
         {filtered.slice(0, limit).map((q: Question) => {

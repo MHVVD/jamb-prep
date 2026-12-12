@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, ensureSeed, requestPersistence } from './db';
 import { Ctx } from './state';
@@ -14,9 +14,11 @@ import Library from './pages/Library';
 import ProgressPage from './pages/Progress';
 import Runner from './pages/Runner';
 import Results from './pages/Results';
-import Admin from './pages/Admin';
 import Download from './pages/Download';
-import { isPackagedApp } from './lib/platform';
+import { ADMIN_ENABLED, isPackagedApp } from './lib/platform';
+
+// Inlined check so public builds leave the admin code out entirely.
+const Admin = import.meta.env.VITE_ENABLE_ADMIN === 'true' ? lazy(() => import('./pages/Admin')) : null;
 
 const NAV = [
   { key: 'home', label: 'Home', icon: 'home' },
@@ -51,7 +53,7 @@ export default function App() {
   if (!ready) return <div className="flex min-h-screen items-center justify-center text-slate-500">Loading JAMB Prep…</div>;
 
   const page = route[0];
-  if (page === 'admin') return <Admin onExit={() => go(activeId ? 'home' : '')} />;
+  if (page === 'admin' && ADMIN_ENABLED && Admin) return <Suspense fallback={null}><Admin onExit={() => go(activeId ? 'home' : '')} /></Suspense>;
   if (page === 'download') return <Download onBack={() => go(activeId ? 'home' : '')} />;
   if (!activeId || !profile) return <ProfileSelect onSelect={choose} />;
   if (!profile.setupDone || page === 'setup') return <ProfileSetup profile={profile} onDone={() => go('home')} onCancel={profile.setupDone ? () => go('home') : () => choose(null)} />;

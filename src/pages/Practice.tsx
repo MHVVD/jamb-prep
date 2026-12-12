@@ -99,7 +99,7 @@ function PracticeHome({ initialSubject, initialTopic }: { initialSubject?: strin
             {timed && <p className="mt-2 text-xs text-slate-500">Exam pace: 40 seconds a question, the same as the real UTME (180 questions in 2 hours). The session is submitted automatically when time runs out.</p>}
           </div>
           {available.length === 0 ? (
-            <p className="text-sm text-amber-700">No questions are available for {subject} yet. An administrator can import them from the Admin page.</p>
+            <p className="text-sm text-amber-700">No questions are available for {subject} yet.</p>
           ) : available.length < count ? (
             <p className="text-sm text-slate-500">Only {available.length} questions are available here, so the session will include all of them.</p>
           ) : null}
@@ -134,7 +134,7 @@ function PracticeHome({ initialSubject, initialTopic }: { initialSubject?: strin
         <div className="mb-3 flex flex-wrap gap-2">{profile.subjects.map((s) => <Pill key={s} active={s === freqSubject} onClick={() => setFreqSubject(s)}>{s}</Pill>)}</div>
         {!freq || freq.verifiedCount === 0 ? (
           <Empty title="No verified past questions for this subject yet">
-            Frequency analysis only uses <b>verified</b> JAMB past questions with their examination years, so it never guesses. Once your administrator imports verified past questions, the analysis appears here.
+            Frequency analysis only uses <b>verified</b> JAMB past questions with their examination years, so it never guesses. The analysis appears here once verified past questions are added to the app.
           </Empty>
         ) : (
           <>
@@ -203,7 +203,7 @@ function SyllabusView({ subject }: { subject: string }) {
       <PageTitle title={`${subject} syllabus`} subtitle={`${done} of ${topics.length} topics completed`} />
       <Progress value={topics.length ? (done / topics.length) * 100 : 0} />
       {!hasObjectives && <p className="text-xs text-slate-500">Topic outline follows the sections of the JAMB UTME syllabus. Detailed learning objectives appear here once the official syllabus is imported from the JAMB IBASS portal.</p>}
-      {topics.length === 0 && <Empty title="No syllabus content for this subject yet">Your administrator can import it from the Admin page.</Empty>}
+      {topics.length === 0 && <Empty title="No syllabus content for this subject yet">It will come in a later version of the app.</Empty>}
       {sections.map((sec) => (
         <div key={sec}>
           <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-slate-500">{sec}</h2>

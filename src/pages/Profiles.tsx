@@ -1,12 +1,14 @@
-import { useState } from 'react';
+import { useState, type ChangeEvent } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, createProfile, deleteProfile, MAX_PROFILES } from '../db';
 import type { Profile, ProfileId } from '../types';
 import { ENGLISH, SUBJECTS } from '../data/syllabus';
 import { hashPin } from '../lib/hash';
+import { STUDENT_TABLES, dump, parseBackup, restoreTables, stamp } from '../lib/backup';
+import { download } from '../lib/router';
 import { Button, Card, Field, Icon, Modal, inputCls } from '../components/ui';
 import { Logo, OnlineBadge } from '../components/Brand';
-import { isPackagedApp } from '../lib/platform';
+import { ADMIN_ENABLED, isPackagedApp } from '../lib/platform';
 
 export function ProfileSelect({ onSelect }: { onSelect: (id: ProfileId) => void }) {
   const profiles = useLiveQuery(() => db.profiles.toArray(), []);
@@ -60,7 +62,7 @@ export function ProfileSelect({ onSelect }: { onSelect: (id: ProfileId) => void 
           )}
         </div>
         {!isPackagedApp && <a href="#/download" className="mt-8 flex items-center justify-center gap-2 self-center rounded-xl border border-white/20 px-4 py-2.5 text-sm font-semibold text-white hover:bg-white/10"><Icon name="download" className="h-4 w-4" /> Download the Android or Windows app</a>}
-        <a href="#/admin" className="mt-8 self-center text-sm text-navy-200 underline-offset-4 hover:underline">Administrator</a>
+        {ADMIN_ENABLED && <a href="#/admin" className="mt-8 self-center text-sm text-navy-200 underline-offset-4 hover:underline">Administrator</a>}
       </div>
 
       <Modal open={adding} onClose={() => setAdding(false)} title="Add a student">
@@ -151,7 +153,7 @@ export function ProfileSetup({ profile, onDone, onCancel }: { profile: Profile; 
                 );
               })}
             </div>
-            {subjects.some((s) => (counts?.[s] ?? 0) === 0) && <p className="mt-2 text-xs text-amber-700">Some selected subjects have no questions yet. Ask your administrator to import a question bank for them.</p>}
+            {subjects.some((s) => (counts?.[s] ?? 0) === 0) && <p className="mt-2 text-xs text-amber-700">Some selected subjects have no questions yet. They will get questions in a later version of the app.</p>}
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Target JAMB score (out of 400)"><input className={inputCls} inputMode="numeric" value={target} onChange={(e) => setTarget(e.target.value.replace(/\D/g, ''))} /></Field>
@@ -176,6 +178,7 @@ export function ProfileSetup({ profile, onDone, onCancel }: { profile: Profile; 
             <Button variant="outline" onClick={onCancel}>{profile.setupDone ? 'Cancel' : 'Back'}</Button>
             <Button className="flex-1" onClick={save}>{profile.setupDone ? 'Save changes' : 'Start preparing'}</Button>
           </div>
+          {profile.setupDone && <BackupSection />}
           {profile.setupDone && (
             <div className="border-t border-slate-200 pt-4">
               {!confirmDelete ? (
@@ -193,6 +196,53 @@ export function ProfileSetup({ profile, onDone, onCancel }: { profile: Profile; 
           )}
         </Card>
       </div>
+    </div>
+  );
+}
+
+/** Lets students save all progress on this device to a file and bring it back later or on another device. */
+function BackupSection() {
+  const [msg, setMsg] = useState('');
+  const [err, setErr] = useState('');
+  const [pending, setPending] = useState<{ name: string; data: Record<string, unknown[]> } | null>(null);
+
+  const save = async () => {
+    setErr(''); setMsg('');
+    download(`jamb-prep-progress-${stamp()}.json`, await dump(STUDENT_TABLES));
+    setMsg('Backup file saved. Keep it somewhere safe, like your Downloads or a memory card.');
+  };
+  const choose = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]; e.target.value = ''; if (!file) return;
+    setErr(''); setMsg('');
+    try { setPending({ name: file.name, data: parseBackup(await file.text(), STUDENT_TABLES) }); }
+    catch (x) { setErr((x as Error).message); }
+  };
+  const restore = async () => {
+    if (!pending) return;
+    await restoreTables(pending.data);
+    setPending(null);
+    try { sessionStorage.removeItem('activeProfile'); } catch { /* ignore */ }
+    location.hash = ''; location.reload();
+  };
+
+  return (
+    <div className="space-y-2 border-t border-slate-200 pt-4">
+      <div className="text-sm font-semibold text-navy-800">Back up progress</div>
+      <p className="text-xs text-slate-500">Save every student's progress on this device to a file, or bring it back from one, for example on a new phone.</p>
+      <div className="flex flex-wrap gap-2">
+        <Button variant="outline" size="sm" onClick={save}><Icon name="download" className="h-4 w-4" /> Save backup file</Button>
+        <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-sm font-semibold text-navy-800 hover:bg-slate-50"><Icon name="upload" className="h-4 w-4" /> Restore from file<input type="file" accept=".json,application/json" className="hidden" onChange={choose} /></label>
+      </div>
+      {msg && <p className="text-xs text-accent-700">{msg}</p>}
+      {err && <p className="text-xs text-red-600">{err}</p>}
+      <Modal open={!!pending} onClose={() => setPending(null)} title="Restore this backup?">
+        {pending && (
+          <div className="space-y-3 text-sm text-slate-600">
+            <p>Restoring <b>{pending.name}</b> replaces all students and their progress on this device with the ones in the file ({pending.data.profiles?.length ?? 0} student{pending.data.profiles?.length === 1 ? '' : 's'}).</p>
+            <div className="flex gap-2"><Button variant="outline" className="flex-1" onClick={() => setPending(null)}>Cancel</Button><Button variant="danger" className="flex-1" onClick={restore}>Restore</Button></div>
+          </div>
+        )}
+      </Modal>
     </div>
   );
 }

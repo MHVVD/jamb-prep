@@ -21,8 +21,10 @@ student's progress stays on their own device.
 - **Past-questions browser** and bookmarks
 - **Progress charts** by subject and topic, with a weekly practice target
 - **Several students on one device**, each with an optional PIN
-- **Administrator area** (PIN-protected) to import your own questions (JSON or CSV),
-  edit questions, and back up or restore student records
+- **Back up and restore progress** to a file from **Settings**, for example when moving
+  to a new phone
+- **Answer review after every mock**, opening on the questions you got wrong, with the
+  correct answer and an explanation for each
 
 ## Download
 
@@ -49,8 +51,6 @@ https://jamb-prep-blond.vercel.app. Open it once while online, then choose
    your target score and, if you share the device, a PIN.
 3. Start with **Practice**, then try a **Mock Exam** when you're ready.
 
-The first time someone opens **Administrator**, they set the administrator PIN.
-Keep it somewhere safe.
 
 ## About the questions
 
@@ -58,11 +58,15 @@ Keep it somewhere safe.
 |---|---|---|
 | **JAMB-style practice** | Original questions written for this app in the JAMB format | none |
 | **Syllabus-based revision** | Generated from syllabus topics, with computed answers | none |
-| **Verified JAMB past question** | Only questions an administrator imports and confirms | required |
+| **Verified JAMB past question** | Only questions added to the bank and confirmed as past questions | required |
 
 The app ships **no** official JAMB past questions and never shows an exam year on a
-question that isn't a verified past question. Schools, teachers and parents can add
-their own questions under **Administrator → Import** (templates are provided there).
+question that isn't a verified past question.
+
+The public apps have no question editor. To build your own copy with the
+**Administrator** area (question import and editing, PIN-protected and stored per device),
+set `VITE_ENABLE_ADMIN=true` when you build, for example `VITE_ENABLE_ADMIN=true npm run build`.
+To add questions for everyone, add them to `src/data/` and open a pull request.
 
 The syllabus is an outline that follows the sections of the JAMB UTME syllabus.
 For full learning objectives, see the official syllabus from JAMB.
@@ -82,7 +86,7 @@ Joint Admissions and Matriculation Board (JAMB).
 
 There are no servers, accounts, analytics or ads. Profiles, answers and progress are
 stored only on the device, in the browser's IndexedDB storage. Uninstalling the app
-or clearing its data deletes them, so use **Administrator → Export & backup** to keep a copy.
+or clearing its data deletes them, so use **Settings → Back up progress** to keep a copy.
 
 ## Build it yourself
 

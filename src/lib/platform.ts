@@ -29,3 +29,7 @@ export async function installWebApp() {
   listeners.forEach((f) => f());
   return choice?.outcome === 'accepted';
 }
+
+/** The Administrator area (question-bank editing) is left out of public builds.
+ *  Build with VITE_ENABLE_ADMIN=true to include it. */
+export const ADMIN_ENABLED: boolean = import.meta.env.VITE_ENABLE_ADMIN === 'true';
